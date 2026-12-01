@@ -39,14 +39,16 @@ export function Icon({ name }) {
   )
 }
 
-export function Actions({ items, compact = false }) {
+export function Actions({ items, compact = false, icons = true }) {
   return (
     <div className={compact ? 'desk-quick' : 'desk-links'}>
       {items.map(({ icon, label, run, current }) => (
         <button type="button" key={label} onClick={run} aria-current={current ? 'page' : undefined}>
-          <span className="desk-action-icon">
-            <Icon name={icon} />
-          </span>
+          {icons && (
+            <span className="desk-action-icon">
+              <Icon name={icon} />
+            </span>
+          )}
           {label}
           {compact && <Icon name="arrow" />}
         </button>

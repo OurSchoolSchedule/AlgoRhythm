@@ -200,18 +200,18 @@ function Workspace({ session, navigate: onNavigate, onLogout, passkeyButton }) {
       <a className="desk-skip" href="#desk-main">
         본문으로 건너뛰기
       </a>
-      <header className="desk-brand">
-        <span className="desk-mark">
-          <Icon name="brand" />
-        </span>
-        <strong>우리학교시간표</strong>
-      </header>
       <header className="desk-top">
-        {phone ? (
-          <MobileNavigation {...nav} />
-        ) : (
-          <MenuToggle expanded={!sidebarCollapsed} onToggle={toggleSidebar} />
-        )}
+        <div className="desk-leading">
+          {phone ? (
+            <MobileNavigation {...nav} />
+          ) : (
+            <MenuToggle expanded={!sidebarCollapsed} onToggle={toggleSidebar} />
+          )}
+          <span className="desk-mark">
+            <Icon name="brand" />
+          </span>
+          <strong className="desk-brand-name">우리학교시간표</strong>
+        </div>
         <div className="desk-school">
           <Icon name="school" />
           <span>{session.school?.name || '우리학교시간표'}</span>

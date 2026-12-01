@@ -6,6 +6,7 @@ export function WorkspaceNavigation({ items, currentView, navigate, onLogout, id
     <>
       <nav id={id} aria-label="업무 메뉴">
         <Actions
+          icons={false}
           items={items.map((item) => ({
             ...item,
             current: item.view === currentView,
@@ -15,7 +16,7 @@ export function WorkspaceNavigation({ items, currentView, navigate, onLogout, id
         <a className="desk-line-button" href="/guide">사용 가이드</a>
       </nav>
       <button className="desk-logout" onClick={onLogout}>
-        <Icon name="logout" /> 로그아웃
+        로그아웃
       </button>
     </>
   )
@@ -26,7 +27,7 @@ export function MenuToggle({ expanded, onToggle, drawer = false }) {
   return (
     <button
       type="button"
-      className="desk-icon"
+      className="desk-icon desk-menu-toggle"
       aria-label={label}
       title={label}
       aria-expanded={expanded}

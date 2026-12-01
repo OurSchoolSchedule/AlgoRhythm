@@ -3,7 +3,7 @@
   display: grid;
   grid-template-columns: var(--desk-menu-width, 204px) minmax(0, 1fr) 256px;
   grid-template-rows: 64px 1fr auto;
-  grid-template-areas: 'brand top top' 'menu main profile' 'menu footer footer';
+  grid-template-areas: 'top top top' 'menu main profile' 'menu footer footer';
   min-height: 100dvh;
   background: var(--desk-canvas);
   color: var(--color-text);
@@ -14,7 +14,6 @@
 .school-desk[data-menu-collapsed='true'] {
   --desk-menu-width: 0px;
 }
-.school-desk[data-menu-collapsed='true'] .desk-brand,
 .desk-sidebar[hidden] {
   display: none;
 }
@@ -80,26 +79,35 @@
   padding: 8px;
   z-index: 30;
 }
-.desk-brand,
 .desk-top {
   display: flex;
   align-items: center;
+  grid-area: top;
+  justify-content: flex-start;
+  gap: 16px;
+  padding: 0 22px 0 8px;
   background: var(--surface-0);
-  border-bottom: 1px solid var(--border);
+  box-shadow: inset 0 -1px 0 var(--border-subtle);
   position: sticky;
   top: 0;
   z-index: 3;
 }
-.desk-brand {
-  grid-area: brand;
-  gap: 10px;
-  padding: 0 22px;
-  border-right: 1px solid var(--border);
+.desk-leading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  min-width: 0;
 }
-.desk-brand strong {
+.desk-brand-name {
   font-size: 19px;
   letter-spacing: -0.07em;
   white-space: nowrap;
+}
+.desk-top .desk-menu-toggle {
+  border: 0;
+  background: transparent;
+  width: 36px;
 }
 .desk-mark,
 .desk-action-icon,
@@ -118,12 +126,6 @@
 .desk-mark svg {
   width: 23px;
   height: 23px;
-}
-.desk-top {
-  grid-area: top;
-  justify-content: space-between;
-  padding: 0 30px;
-  gap: 12px;
 }
 .desk-school,
 .desk-tools,
@@ -183,8 +185,7 @@
   display: flex;
   flex-direction: column;
   background: var(--surface-0);
-  border-right: 1px solid var(--border);
-  padding: 26px 14px;
+  padding: 22px 14px;
   align-self: start;
   position: sticky;
   top: 64px;
@@ -377,26 +378,20 @@
 }
 .desk-week th,
 .desk-week td {
-  border: solid var(--border-subtle);
-  border-width: 0 1px 1px 0;
+  border: 0;
   text-align: center;
   vertical-align: middle;
 }
+.desk-week tbody tr + tr :is(th, td) {
+  border-top: 1px solid var(--border-subtle);
+}
 .desk-week th:first-child {
   width: 44px;
-  background: var(--surface-1);
-  border-left-width: 1px;
 }
 .desk-week thead th {
   padding: 9px 2px;
-  background: var(--surface-1);
-  border-top-width: 1px;
-}
-.desk-week thead th:first-child {
-  border-top-left-radius: 7px;
-}
-.desk-week thead th:last-child {
-  border-top-right-radius: 7px;
+  color: var(--color-text-secondary);
+  font-weight: 600;
 }
 .desk-week th small {
   display: block;
@@ -523,8 +518,7 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding: 7px 0;
-  border-top: 1px solid var(--border-subtle);
+  padding: 6px 0;
   flex-wrap: wrap;
 }
 .desk-dated li > span:first-child {
@@ -601,8 +595,7 @@
   width: 16px;
 }
 .desk-identity {
-  padding: 16px 0;
-  border-block: 1px solid var(--border-subtle);
+  padding: 4px 0 14px;
 }
 .desk-avatar {
   width: 48px;
@@ -628,9 +621,7 @@
   overflow-wrap: anywhere;
 }
 .desk-extra {
-  border-top: 1px solid var(--border-subtle);
-  margin: 6px 0 12px;
-  padding-top: 10px;
+  margin: 2px 0 12px;
   font-size: 12px;
   color: var(--color-text-secondary);
 }
@@ -701,7 +692,7 @@
 @media (max-width: 1199px) {
   .school-desk {
     grid-template-columns: var(--desk-menu-width, 180px) minmax(0, 1fr);
-    grid-template-areas: 'brand top' 'menu main' 'menu footer';
+    grid-template-areas: 'top top' 'menu main' 'menu footer';
   }
   .desk-profile {
     display: none;
@@ -719,7 +710,8 @@
     grid-template-rows: 54px 1fr auto;
     grid-template-areas: 'top' 'main' 'footer';
   }
-  .desk-brand,
+  .desk-mark,
+  .desk-brand-name,
   .desk-sidebar {
     display: none;
   }
@@ -827,7 +819,7 @@
 @media (min-width: 1200px) {
   .desk-detail {
     grid-template-columns: var(--desk-menu-width, 204px) minmax(0, 1fr);
-    grid-template-areas: 'brand top' 'menu main' 'menu footer';
+    grid-template-areas: 'top top' 'menu main' 'menu footer';
   }
 }
 .desk-drawer {
