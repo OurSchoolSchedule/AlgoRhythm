@@ -210,7 +210,8 @@ export default function AIFloatingChat() {
 
       {!open && (
         <button type="button" className="ai-assistant-button" onClick={() => setOpen(true)} aria-label="AI 도우미 열기">
-          ✦ AI 도우미
+          <span className="ai-assistant-full">AI 도우미</span>
+          <span className="ai-assistant-short">AI</span>
         </button>
       )}
     </>

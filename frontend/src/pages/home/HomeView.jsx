@@ -35,16 +35,22 @@ function homeStatTone(value, tone) {
   return `is-${tone}`;
 }
 
-function HomeStats({ lessons, substitutes, alerts, loading, failed }) {
+function HomeStats({ lessons, substitutes, alerts, loading, failed, onOpen }) {
   const items = [
-    { label: "오늘 수업", value: lessons, tone: "primary" },
-    { label: "이번 주 보결", value: substitutes, tone: "warning" },
-    { label: "알림", value: alerts, tone: "info" },
+    { id: "timetable", label: "오늘 수업", value: lessons, tone: "primary" },
+    { id: "history", label: "이번 주 보결", value: substitutes, tone: "warning" },
+    { id: "alarm", label: "알림", value: alerts, tone: "info" },
   ];
   return (
     <div className="home-stats" aria-label="요약">
       {items.map((item) => (
-        <div key={item.label} className="home-stat">
+        <button
+          key={item.id}
+          type="button"
+          className="home-stat"
+          disabled={loading}
+          onClick={() => onOpen(item.id)}
+        >
           <p className="home-stat-label">{item.label}</p>
           {loading ? (
             <SkeletonBlock width={36} height={28} />
@@ -53,7 +59,7 @@ function HomeStats({ lessons, substitutes, alerts, loading, failed }) {
               {failed ? "—" : item.value}
             </p>
           )}
-        </div>
+        </button>
       ))}
     </div>
   );
@@ -74,9 +80,8 @@ function HomeFocus({ focus, loading, failed }) {
   );
 }
 
-export default function HomeView({ user, navigate }) {
-  const position = user?.position || "TEACHER";
-  const userRole = position === "ADMIN" ? "ADMIN" : "TEACHER";
+export default function HomeView({ navigate, userRole = "worker", onOpenAlarm }) {
+  const isAdmin = userRole === "admin";
   const now = new Date();
   const todayDateStr = toISODate(now);
   const weekdayLabel = WEEKDAY_LABELS[now.getDay()] || "";
@@ -120,12 +125,6 @@ export default function HomeView({ user, navigate }) {
   const summaryFailed = Boolean(todoError || notificationsError || timetableError);
   const tasksLoading = todosLoading;
   const tasksFailed = Boolean(todoError);
-  const pageError = todoError || notificationsError || timetableError;
-  const retryPage = () => {
-    if (todoError) refetchTodos();
-    if (notificationsError) refetchNotifications();
-    if (timetableError) refetchTimetable();
-  };
   const focus = resolveHomeFocus(timetable, now);
 
   const briefs = filterBriefingNotifications(notifications).map((n) => {
@@ -162,8 +161,8 @@ export default function HomeView({ user, navigate }) {
           <h1 className="home-title">
             {now.getMonth() + 1}월 {now.getDate()}일 ({weekdayLabel})
           </h1>
-          {userRole === "ADMIN" && (
-            <button type="button" className="btn btn-secondary btn-sm home-create-btn" onClick={() => navigate("timetable-create")}>
+          {isAdmin && (
+            <button type="button" className="btn btn-secondary btn-sm home-create-btn" onClick={() => navigate("schedule-create")}>
               시간표 생성
             </button>
           )}
@@ -173,14 +172,16 @@ export default function HomeView({ user, navigate }) {
         </div>
       </div>
 
-      {pageError && <LoadError onRetry={retryPage} />}
-
       <HomeStats
         lessons={todayClassCount}
         substitutes={substituteCount}
         alerts={unreadCount}
         loading={summaryLoading}
         failed={summaryFailed}
+        onOpen={(target) => {
+          if (target === "alarm") onOpenAlarm?.()
+          else navigate(target)
+        }}
       />
 
       <div className="home-columns">
@@ -198,10 +199,7 @@ export default function HomeView({ user, navigate }) {
             </div>
           )}
           {!timetableLoading && timetableError && (
-            <div className="home-skeleton-list" aria-hidden="true">
-              <SkeletonBlock width="100%" height={64} />
-              <SkeletonBlock width="100%" height={64} />
-            </div>
+            <LoadError onRetry={() => refetchTimetable()} />
           )}
           {!timetableLoading && !timetableError && !hasClass && (
             <p className="home-empty">오늘({weekdayLabel})은 수업이 없는 날입니다</p>
@@ -224,22 +222,13 @@ export default function HomeView({ user, navigate }) {
               onAction={() => navigate("todos")}
               actionLabel="전체 보기"
             />
-            <div className="home-task-summary" aria-label="처리할 일">
-              <div className="home-stat">
-                <p className="home-stat-label">처리할 일</p>
-                {tasksLoading ? (
-                  <SkeletonBlock width={36} height={28} />
-                ) : (
-                  <p className={`home-stat-value ${tasksFailed ? "is-zero" : homeStatTone(taskCount, "warning")}`}>
-                    {tasksFailed ? "—" : taskCount}
-                  </p>
-                )}
-              </div>
-            </div>
-            {(tasksLoading || tasksFailed) && (
+            {tasksLoading && (
               <div className="home-skeleton-list" aria-hidden="true">
                 <SkeletonBlock width="100%" height={64} />
               </div>
+            )}
+            {!tasksLoading && tasksFailed && (
+              <LoadError onRetry={() => refetchTodos()} />
             )}
             {!tasksLoading && !tasksFailed && (
               <ScheduleTodoTab
@@ -265,9 +254,7 @@ export default function HomeView({ user, navigate }) {
               </div>
             )}
             {!notificationsLoading && notificationsError && (
-              <div className="home-skeleton-list" aria-hidden="true">
-                <SkeletonBlock width="100%" height={44} />
-              </div>
+              <LoadError onRetry={() => refetchNotifications()} />
             )}
             {!notificationsLoading && !notificationsError && briefs.length === 0 && (
               <p className="home-empty">오늘 변동이 없습니다</p>

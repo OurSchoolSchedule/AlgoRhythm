@@ -55,7 +55,7 @@ function SearchIcon() {
   );
 }
 
-function HistoryDetail({ record, onClose }) {
+function HistoryDetail({ record, onClose, onOpenAlarm }) {
   const titleId = useId();
   const closeRef = useRef(null);
 
@@ -84,6 +84,23 @@ function HistoryDetail({ record, onClose }) {
             {record.after ? <span>{record.after}</span> : null}
           </p>
         ) : null}
+        {record.status === "미처리" && (
+          <p className="history-process-note">
+            알림에서 승인하거나 거절합니다.
+            {onOpenAlarm && (
+              <button
+                type="button"
+                className="history-link"
+                onClick={() => {
+                  onClose()
+                  onOpenAlarm()
+                }}
+              >
+                알림 열기
+              </button>
+            )}
+          </p>
+        )}
         <dl>
           {record.status ? (
             <div>
@@ -109,8 +126,7 @@ function HistoryDetail({ record, onClose }) {
   );
 }
 
-export function HistoryView({ userRole = "worker" }) {
-  const isAdmin = userRole === "admin";
+export function HistoryView({ onOpenAlarm }) {
   const historyQuery = useSubstituteHistory();
   const swapQuery = useMySwapRequests();
   const historyData = useMemo(() => {
@@ -212,18 +228,6 @@ export function HistoryView({ userRole = "worker" }) {
           {(record.actor || record.time) ? (
             <span className="history-actor">{[record.actor, record.time].filter(Boolean).join(" · ")}</span>
           ) : null}
-          {isAdmin && record.status === "미처리" && (
-            <button
-              type="button"
-              className="history-link"
-              onClick={(event) => {
-                event.stopPropagation();
-                openRecord(record.id);
-              }}
-            >
-              처리하기
-            </button>
-          )}
         </div>
       </div>
     );
@@ -365,7 +369,13 @@ export function HistoryView({ userRole = "worker" }) {
         </>
       ))}
 
-      {selected && <HistoryDetail record={selected} onClose={() => setSelectedId(null)} />}
+      {selected && (
+        <HistoryDetail
+          record={selected}
+          onClose={() => setSelectedId(null)}
+          onOpenAlarm={onOpenAlarm}
+        />
+      )}
     </div>
   );
 }

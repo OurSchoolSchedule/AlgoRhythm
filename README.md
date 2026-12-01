@@ -72,12 +72,12 @@ AlgoRhythm은 이러한 문제를 해결하기 위해 데이터와 다중 제약
   </tr>
 </table>
 
-**🔁 대타(보결) 요청 → 수락 → 최종 승인**
+**🔁 보결 공고(관리자) → 교사 수락 → 관리자 최종 승인**
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/assets/6_substitute_request.png" width="100%"/><br/><sub>대타 요청</sub></td>
-    <td align="center" width="33%"><img src="docs/assets/7_substitute_accept.png" width="100%"/><br/><sub>대타 수락</sub></td>
+    <td align="center" width="33%"><img src="docs/assets/6_substitute_request.png" width="100%"/><br/><sub>관리자 보결 공고</sub></td>
+    <td align="center" width="33%"><img src="docs/assets/7_substitute_accept.png" width="100%"/><br/><sub>교사 수락</sub></td>
     <td align="center" width="33%"><img src="docs/assets/8_substitute_finalapproval.png" width="100%"/><br/><sub>관리자 최종 승인</sub></td>
   </tr>
 </table>

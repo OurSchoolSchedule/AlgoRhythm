@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import HeaderUserMenu from '@/components/layout/HeaderUserMenu.jsx'
+import AIFloatingChat from '@/components/common/AIFloatingChat'
 
 const MAIN_ITEMS = [
   { id: 'home', label: '홈', icon: 'home' },
@@ -232,7 +233,8 @@ export default function TopNav({
           )}
         </nav>
 
-        <div style={{ marginLeft: 'auto' }}>
+        <div className="top-nav-tools">
+          <AIFloatingChat />
           <HeaderUserMenu
             userRole={userRole}
             alarmOpen={alarmOpen}

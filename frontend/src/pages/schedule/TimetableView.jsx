@@ -167,6 +167,7 @@ export default function TimetableView({ navigate, userRole = 'worker' }) {
   }
 
   const startLessonRequest = (lesson, mode) => {
+    if (mode === 'substitute' && !isAdmin) return
     setActiveLesson(lesson)
     setRequestMode(mode)
   }
@@ -373,17 +374,16 @@ export default function TimetableView({ navigate, userRole = 'worker' }) {
               </button>
             )}
             <button type="button" className="tt-create" onClick={openCreate}>시간표 생성</button>
-            <div className="tt-more" ref={moreRef}>
-              <button type="button" className="tt-text tt-more-button" aria-label="시간표 메뉴" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>⋯</button>
-              {moreOpen && (
-                <div className="dropdown-panel dropdown-panel-top">
-                  <button type="button" className="menu-item" onClick={() => { setMoreOpen(false); openCreate() }}>시간표 생성</button>
-                  {SHOW_EDIT && (
+            {SHOW_EDIT && (
+              <div className="tt-more" ref={moreRef}>
+                <button type="button" className="tt-text tt-more-button" aria-label="시간표 메뉴" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>⋯</button>
+                {moreOpen && (
+                  <div className="dropdown-panel dropdown-panel-top">
                     <button type="button" className="menu-item" onClick={() => { setMoreOpen(false); toggleEditing() }}>시간표 수정</button>
-                  )}
-                </div>
-              )}
-            </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -620,14 +620,16 @@ export default function TimetableView({ navigate, userRole = 'worker' }) {
                       <div className="tt-lesson-aside">
                         <span className="tt-lesson-teacher">{lesson.teacher || '교사 없음'}</span>
                         <div className="todo-inline-actions">
-                          <button
-                            type="button"
-                            className="is-primary"
-                            disabled={lesson.id == null}
-                            onClick={() => startLessonRequest(lesson, 'substitute')}
-                          >
-                            보결
-                          </button>
+                          {isAdmin ? (
+                            <button
+                              type="button"
+                              className="is-primary"
+                              disabled={lesson.id == null}
+                              onClick={() => startLessonRequest(lesson, 'substitute')}
+                            >
+                              보결
+                            </button>
+                          ) : null}
                           <button
                             type="button"
                             className="is-secondary"
@@ -657,7 +659,7 @@ export default function TimetableView({ navigate, userRole = 'worker' }) {
                 onCreated={clearDetail}
                 onCancel={clearDetail}
               />
-            ) : actionLesson && requestMode === 'substitute' ? (
+            ) : isAdmin && actionLesson && requestMode === 'substitute' ? (
               <CreateSubstituteForm
                 key={`sub-${actionLesson.id}`}
                 timetableId={actionLesson.id}
@@ -673,13 +675,15 @@ export default function TimetableView({ navigate, userRole = 'worker' }) {
               />
             ) : selectedCell && !selectedCrowded ? (
               <div className="tt-actions">
-                <button
-                  type="button"
-                  className="tt-secondary"
-                  onClick={() => startLessonRequest(selectedCell, 'substitute')}
-                >
-                  대타 요청
-                </button>
+                {isAdmin ? (
+                  <button
+                    type="button"
+                    className="tt-secondary"
+                    onClick={() => startLessonRequest(selectedCell, 'substitute')}
+                  >
+                    보결 요청
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="tt-secondary"
@@ -687,6 +691,11 @@ export default function TimetableView({ navigate, userRole = 'worker' }) {
                 >
                   교환 요청
                 </button>
+                {!isAdmin ? (
+                  <p className="tt-detail-hint">
+                    보결 공고 생성은 관리자만 할 수 있습니다. 교사는 알림에서 수락·거절하거나, 수업 맞교환은 교환 요청을 쓰세요.
+                  </p>
+                ) : null}
                 {isAdmin && editing ? (
                   <button
                     type="button"

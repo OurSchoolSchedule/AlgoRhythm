@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import TopNav from '@/components/layout/TopNav'
 import NotificationSidebar from '@/components/layout/NotificationSidebar'
-import AIFloatingChat from '@/components/common/AIFloatingChat'
 import HomeView from '@/pages/home/HomeView'
 import ScheduleCreateView from '@/pages/schedule/ScheduleCreateView'
 import TimetableView from '@/pages/schedule/TimetableView'
@@ -71,7 +70,7 @@ export default function App() {
   const renderView = () => {
     switch (currentView) {
       case 'home':
-        return <HomeView navigate={navigate} userRole={userRole} />
+        return <HomeView navigate={navigate} userRole={userRole} onOpenAlarm={() => setAlarmOpen(true)} />
       case 'timetable':
         return <TimetableView navigate={navigate} userRole={userRole} />
       case 'todos':
@@ -83,11 +82,11 @@ export default function App() {
       case 'subject-manage':
         return <SubjectManageView />
       case 'history':
-        return <HistoryView navigate={navigate} userRole={userRole} />
+        return <HistoryView navigate={navigate} userRole={userRole} onOpenAlarm={() => setAlarmOpen(true)} />
       case 'admin':
         return <AdminView navigate={navigate} />
       default:
-        return <HomeView navigate={navigate} userRole={userRole} />
+        return <HomeView navigate={navigate} userRole={userRole} onOpenAlarm={() => setAlarmOpen(true)} />
     }
   }
 
@@ -133,7 +132,6 @@ export default function App() {
         />
       </div>
 
-      <AIFloatingChat />
     </div>
   )
 }
