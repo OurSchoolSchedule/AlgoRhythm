@@ -21,6 +21,7 @@
  * @property {number} userId
  * @property {string} username
  * @property {string} email
+ * @property {string | null} verifiedEmail
  * @property {string} [profileImageUrl]
  * @property {string} position
  * @property {string} employmentStatus
@@ -28,8 +29,7 @@
 
 /**
  * @typedef {Object} OwnerProfileUpdateRequest
- * @property {string} [username]
- * @property {string} [email]
+ * @property {string} username
  */
 
 /**
@@ -44,6 +44,7 @@
  * @property {number} userId
  * @property {string} username
  * @property {string} email
+ * @property {string | null} verifiedEmail
  * @property {string} [profileImageUrl]
  * @property {string} position
  * @property {string} employmentStatus
@@ -52,8 +53,7 @@
 
 /**
  * @typedef {Object} StaffProfileUpdateRequest
- * @property {string} [username]
- * @property {string} [email]
+ * @property {string} username
  */
 
 /**
@@ -106,6 +106,8 @@
  * 교사 학교 가입 (POST /api/mypage/teacher/schools/join).
  * @typedef {Object} TeacherJoinSchoolRequest
  * @property {string} schoolCode
+ * @property {string} [subjectHint] 가입 시 관리자가 참고할 담당 과목
+ * @property {string} [displayName]
  * @property {string} [hireDate]
  */
 

@@ -1,499 +1,171 @@
-import { useMemo, useState } from 'react'
-import {
-  useCandidateSchedules,
-  useConfirmSchedule,
-  useCreateScheduleRequest,
-  useGenerateSchedule,
-  usePeriodSettings,
-  useSchoolClasses,
-  useSubjects,
-  useTeachersWithoutAvailability,
-} from '@/hooks'
-import {
-  GENERATION_STRATEGIES,
-  buildSlotRequirements,
-  getApiErrorMessage,
-  termFromStartDate,
-} from '@/utils/timetableGeneration.js'
+import { useState } from 'react'
+import { useLoadValidation } from '@/hooks/useLoadValidation'
+import { useCandidatePublication } from '@/hooks/useCandidatePublication'
+import { useGenerationJob } from '@/hooks/useGenerationJob'
+import { LoadValidationError } from '@/api/loadValidation'
+import LoadFileForm from './LoadFileForm'
+import GenerationConditions from './GenerationConditions'
+import { operationError } from '@/utils/operationInputs'
+import ScheduleProgress from '@/components/schedule/ScheduleProgress'
+import CandidatePublication from './CandidatePublication'
+import TermWorkspace from './TermWorkspace'
 
-const STEPS = ['기본 설정', '생성 방식', '생성 및 검토']
-
-export default function ScheduleCreateView({ navigate }) {
-  const [step, setStep] = useState(0)
-  const [form, setForm] = useState({
-    semesterStart: '2026-09-01',
-    semesterEnd: '2027-02-28',
-    semesterName: '2026학년도 2학기',
-    strategies: GENERATION_STRATEGIES.map((item) => item.id),
-  })
-  const [requestId, setRequestId] = useState(null)
-  const [candidateKey, setCandidateKey] = useState('')
-  const [selectedIndex, setSelectedIndex] = useState(null)
-  const [flowError, setFlowError] = useState('')
-
-  const createRequest = useCreateScheduleRequest()
-  const generate = useGenerateSchedule()
-  const confirm = useConfirmSchedule()
-  const generating = createRequest.isPending || generate.isPending
-
-  const handleGenerate = async (slotRequirements) => {
-    setFlowError('')
-    setSelectedIndex(null)
-    const term = termFromStartDate(form.semesterStart)
-    if (!term.academicYear || !term.semester) {
-      setFlowError('학기 시작일에서 학년도와 학기를 읽을 수 없습니다.')
-      return
-    }
-    if (form.strategies.length === 0) {
-      setFlowError('생성 방식을 하나 이상 고르세요.')
-      return
-    }
+function Generation({ term }) {
+  const validation = useLoadValidation(term)
+  const gen = useGenerationJob(term)
+  const [receipt, setReceipt] = useState(null)
+  const [showJob, setShowJob] = useState(true),
+    [error, setError] = useState(''),
+    [busy, setBusy] = useState(false)
+  const publication = useCandidatePublication(term, gen.accepted?.jobId ?? null)
+  const [problem, setProblem] = useState(null)
+  const active =
+    gen.submitting || gen.progress?.phase === 'queued' || gen.progress?.phase === 'running'
+  const locked = busy || active || publication.isPublishing
+  function edit() {
+    gen.discardFinished()
+    setProblem(null)
+    setReceipt(null)
+    setShowJob(false)
+    setError('')
+  }
+  async function validate(input) {
+    edit()
+    setBusy(true)
     try {
-      const request = requestId ? { id: requestId } : await createRequest.mutateAsync()
-      const id = request?.id
-      if (id == null) {
-        setFlowError('생성 요청 번호를 받지 못했습니다.')
-        return
-      }
-      setRequestId(id)
-      const result = await generate.mutateAsync({
-        scheduleRequestId: id,
-        payload: {
-          academicYear: term.academicYear,
-          semester: term.semester,
-          slotRequirements,
-          generationOptions: {
-            candidateCount: form.strategies.length,
-            strategies: form.strategies,
-          },
-        },
-      })
-      if (!result?.candidateTimetableKey) {
-        setCandidateKey('')
-        setFlowError('후보 조회 키를 받지 못했습니다.')
-        return
-      }
-      setCandidateKey(result.candidateTimetableKey)
-    } catch (error) {
-      setFlowError(getApiErrorMessage(error, '시간표를 만들지 못했습니다.'))
+      setReceipt(await validation.validate(input))
+    } catch (err) {
+      if (err instanceof LoadValidationError) setProblem(err.problem)
+      else setError(operationError(err))
+    } finally {
+      setBusy(false)
     }
   }
-
-  return (
-    <div style={{ maxWidth: 780 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 24 }}>
-        <button type="button" onClick={() => navigate('admin')} style={textButtonStyle}>← 뒤로</button>
-        <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: 'var(--color-text)' }}>시간표 생성</h1>
-      </div>
-
-      <StepIndicator steps={STEPS} current={step} />
-
-      <div style={{ background: 'var(--color-surface)', borderRadius: 12, border: '1px solid var(--color-border)', padding: '28px 32px', marginTop: 20 }}>
-        {step === 0 && (
-          <Step0 form={form} setForm={setForm} />
-        )}
-        {step === 1 && (
-          <Step1 form={form} setForm={setForm} />
-        )}
-        {step === 2 && (
-          <Step2
-            form={form}
-            generating={generating}
-            flowError={flowError}
-            candidateKey={candidateKey}
-            selectedIndex={selectedIndex}
-            setSelectedIndex={setSelectedIndex}
-            requestId={requestId}
-            onGenerate={handleGenerate}
-            confirm={confirm}
-            navigate={navigate}
-          />
-        )}
-      </div>
-
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 16 }}>
-        <button
-          type="button"
-          onClick={() => setStep((current) => Math.max(0, current - 1))}
-          disabled={step === 0 || generating}
-          style={{
-            padding: '10px 24px',
-            borderRadius: 8,
-            border: '1px solid var(--color-border-input)',
-            background: 'transparent',
-            color: step === 0 ? 'var(--color-border-input)' : 'var(--color-text-secondary)',
-            cursor: step === 0 ? 'default' : 'pointer',
-            fontSize: 14,
-          }}
-        >이전</button>
-        {step < 2 ? (
-          <button
-            type="button"
-            onClick={() => setStep((current) => Math.min(2, current + 1))}
-            style={primaryButtonStyle}
-          >다음</button>
-        ) : null}
-      </div>
-    </div>
-  )
-}
-
-function Step0({ form, setForm }) {
-  return (
-    <div>
-      <SectionTitle>학기 기본 정보</SectionTitle>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 24 }}>
-        <Field label="학기명">
-          <input
-            value={form.semesterName}
-            onChange={(event) => setForm((prev) => ({ ...prev, semesterName: event.target.value }))}
-            style={inputStyle}
-            placeholder="예: 2026학년도 2학기"
-          />
-        </Field>
-        <Field label="학기 시작일">
-          <input
-            type="date"
-            value={form.semesterStart}
-            onChange={(event) => setForm((prev) => ({ ...prev, semesterStart: event.target.value }))}
-            style={inputStyle}
-          />
-        </Field>
-        <Field label="학기 종료일">
-          <input
-            type="date"
-            value={form.semesterEnd}
-            onChange={(event) => setForm((prev) => ({ ...prev, semesterEnd: event.target.value }))}
-            style={inputStyle}
-          />
-        </Field>
-      </div>
-      <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
-        생성에는 이미 등록된 학급·과목·교시를 사용합니다.
-      </p>
-    </div>
-  )
-}
-
-function Step1({ form, setForm }) {
-  const toggle = (id) => {
-    setForm((prev) => {
-      const selected = prev.strategies.includes(id)
-        ? prev.strategies.filter((item) => item !== id)
-        : [...prev.strategies, id]
-      return { ...prev, strategies: selected }
-    })
-  }
-
-  return (
-    <div>
-      <SectionTitle>생성 방식</SectionTitle>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {GENERATION_STRATEGIES.map((item) => {
-          const checked = form.strategies.includes(item.id)
-          return (
-            <label
-              key={item.id}
-              style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: 12,
-                padding: '12px 8px',
-                borderBottom: '1px solid var(--color-border)',
-                cursor: 'pointer',
-                background: checked ? 'var(--color-primary-50)' : 'transparent',
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={checked}
-                onChange={() => toggle(item.id)}
-                style={{ accentColor: 'var(--color-primary)', width: 15, height: 15, marginTop: 2 }}
-              />
-              <div>
-                <p style={{ margin: 0, fontSize: 14, fontWeight: 500, color: 'var(--color-text)' }}>{item.label}</p>
-                <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--color-text-muted)' }}>{item.description}</p>
-              </div>
-            </label>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-function Step2({
-  form,
-  generating,
-  flowError,
-  candidateKey,
-  selectedIndex,
-  setSelectedIndex,
-  requestId,
-  onGenerate,
-  confirm,
-  navigate,
-}) {
-  const term = termFromStartDate(form.semesterStart)
-  const classesQuery = useSchoolClasses(term.academicYear ?? undefined)
-  const subjectsQuery = useSubjects()
-  const periodsQuery = usePeriodSettings()
-  const missingQuery = useTeachersWithoutAvailability()
-  const candidatesQuery = useCandidateSchedules(candidateKey)
-  const slots = useMemo(
-    () => buildSlotRequirements(classesQuery.data, subjectsQuery.data, periodsQuery.data),
-    [classesQuery.data, subjectsQuery.data, periodsQuery.data],
-  )
-  const ready = slots.length > 0 && form.strategies.length > 0
-  const sourceLoading = classesQuery.isLoading || subjectsQuery.isLoading || periodsQuery.isLoading
-  const sourceError = classesQuery.isError || subjectsQuery.isError || periodsQuery.isError
-  const candidates = candidatesQuery.data ?? []
-
-  const runGenerate = () => onGenerate(slots)
-
-  const retrySource = () => {
-    if (classesQuery.isError) classesQuery.refetch()
-    if (subjectsQuery.isError) subjectsQuery.refetch()
-    if (periodsQuery.isError) periodsQuery.refetch()
-  }
-
-  const handleConfirm = async () => {
-    if (selectedIndex == null || requestId == null) return
+  async function generate(request) {
+    if (!receipt) return
+    setError('')
+    setShowJob(false)
     try {
-      await confirm.mutateAsync({
-        scheduleRequestId: requestId,
-        payload: {
-          candidateIndex: selectedIndex,
-          academicYear: term.academicYear,
-          semester: term.semester,
-          startDate: form.semesterStart,
-          endDate: form.semesterEnd,
-        },
-      })
-      navigate('timetable')
-    } catch {
-      /* confirm.isError로 이유를 보여 준다 */
+      await gen.start(request)
+      setShowJob(true)
+    } catch (err) {
+      setError(operationError(err))
     }
   }
-
   return (
-    <div>
-      <SectionTitle>생성 요약</SectionTitle>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
-        {[
-          ['학기명', form.semesterName || '없음'],
-          ['기간', `${form.semesterStart} ~ ${form.semesterEnd}`],
-          ['학년도·학기', term.academicYear ? `${term.academicYear}년 ${term.semester}학기` : '없음'],
-          ['배정 요구', sourceLoading ? '확인 중' : `${slots.length}칸`],
-          ['생성 방식', `${form.strategies.length}개`],
-        ].map(([label, value]) => (
-          <div key={label} style={{ display: 'flex', gap: 8 }}>
-            <span style={{ fontSize: 13, color: 'var(--color-text-muted)', flexShrink: 0 }}>{label}</span>
-            <span style={{ fontSize: 13, color: 'var(--color-text)', fontWeight: 500 }}>{value}</span>
+    <>
+      <LoadFileForm
+        locked={locked}
+        onEdit={edit}
+        onValidate={validate}
+        status={
+          busy
+            ? '검증 중'
+            : receipt
+              ? '검증 완료'
+              : problem || error
+                ? '검증 결과 확인 필요'
+                : '검증 전'
+        }
+      >
+        {busy && (
+          <ScheduleProgress
+            progress={validation.progress ?? { phase: 'uploading', percent: null }}
+          />
+        )}
+        {problem && !busy && !receipt && (
+          <div className="work-error" role="alert">
+            <strong>{problem.message} (422)</strong>
+            <p>{problem.code}</p>
+            <ul>
+              {problem.fieldErrors.map((f, i) => (
+                <li key={i}>
+                  <b>{[f.sheet, f.cell].filter(Boolean).join(' · ')}</b>{' '}
+                  {f.row != null && `${f.row}행 `}
+                  {f.column && `${f.column}열 `} {f.message} ({f.code})
+                </li>
+              ))}
+            </ul>
           </div>
-        ))}
-      </div>
-
-      {missingQuery.data?.allSubmitted === false
-        && Array.isArray(missingQuery.data.unsubmittedUserIds) && (
-        <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--color-text)' }}>
-          불가 교시 미제출 {missingQuery.data.unsubmittedUserIds.length}명
-          {missingQuery.data.unsubmittedUserIds.length > 0
-            ? ` (사용자 ${missingQuery.data.unsubmittedUserIds.join(', ')})`
-            : ''}
-        </p>
-      )}
-
-      {sourceLoading && <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--color-text-muted)' }}>학급·과목·교시를 확인하는 중...</p>}
-      {sourceError && (
-        <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--color-danger)' }}>
-          학급·과목·교시를 불러오지 못했습니다.{' '}
-          <button type="button" className="history-link" onClick={retrySource}>다시 시도</button>
-        </p>
-      )}
-      {!sourceLoading && !sourceError && slots.length === 0 && (
-        <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--color-text-muted)' }}>
-          등록된 학급, 과목, 교시가 있어야 시간표를 만들 수 있습니다.
-        </p>
-      )}
-
-      {!candidateKey && (
-        <button
-          type="button"
-          onClick={runGenerate}
-          disabled={!ready || generating || sourceLoading}
-          style={{
-            ...primaryButtonStyle,
-            width: '100%',
-            opacity: !ready || generating ? 0.6 : 1,
-            cursor: !ready || generating ? 'default' : 'pointer',
-          }}
-        >{generating ? '만드는 중...' : '시간표 생성'}</button>
-      )}
-
-      {generating && (
-        <p style={{ margin: '12px 0 0', fontSize: 13, color: 'var(--color-text-muted)' }}>후보를 만들고 있습니다.</p>
-      )}
-      {flowError && (
-        <p style={{ margin: '12px 0 0', fontSize: 13, color: 'var(--color-danger)' }}>
-          {flowError}{' '}
-          <button type="button" className="history-link" onClick={runGenerate}>다시 시도</button>
-        </p>
-      )}
-
-      {candidateKey && candidatesQuery.isLoading && (
-        <p style={{ margin: '12px 0 0', fontSize: 13, color: 'var(--color-text-muted)' }}>후보를 불러오는 중...</p>
-      )}
-      {candidateKey && candidatesQuery.isError && (
-        <p style={{ margin: '12px 0 0', fontSize: 13, color: 'var(--color-danger)' }}>
-          {getApiErrorMessage(candidatesQuery.error, '후보를 불러오지 못했습니다.')}{' '}
-          <button type="button" className="history-link" onClick={() => candidatesQuery.refetch()}>다시 시도</button>
-        </p>
-      )}
-      {candidateKey && !candidatesQuery.isLoading && !candidatesQuery.isError && candidates.length === 0 && (
-        <p style={{ margin: '12px 0 0', fontSize: 13, color: 'var(--color-text-muted)' }}>만들어진 후보가 없습니다.</p>
-      )}
-
-      {candidates.length > 0 && (
-        <div style={{ marginTop: 16 }}>
-          <p style={{ margin: '0 0 14px', fontSize: 14, fontWeight: 600, color: 'var(--color-text)' }}>
-            후보 {candidates.length}개 중 하나를 고르세요.
+        )}
+        {receipt && (
+          <p role="status" className="work-success">
+            {receipt.sheet} 검증 완료 · 배정 {receipt.demands.length}건 · 주 {receipt.totalPeriods}
+            차시
           </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {candidates.map((candidate, index) => {
-              const selected = selectedIndex === index
-              return (
-                <div
-                  key={`${candidate.strategyName ?? 'candidate'}-${index}`}
-                  style={{
-                    padding: '12px 8px',
-                    borderBottom: '1px solid var(--color-border)',
-                    background: selected ? 'var(--color-primary-50)' : 'transparent',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 12,
-                  }}
-                >
-                  <div style={{ flex: 1 }}>
-                    <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--color-text)' }}>
-                      {candidate.strategyName || `후보 ${index + 1}`}
-                    </p>
-                    {candidate.strategyDescription && (
-                      <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--color-text-secondary)' }}>{candidate.strategyDescription}</p>
-                    )}
-                    <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--color-text-muted)' }}>
-                      수업 {candidate.totalShifts ?? 0} · 미배정 {candidate.unassignedCount ?? 0} · 배정률 {candidate.coverageRate ?? '없음'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedIndex(index)}
-                    style={{
-                      padding: '6px 14px',
-                      borderRadius: 6,
-                      border: selected ? 'none' : '1px solid var(--color-border-input)',
-                      background: selected ? 'var(--color-primary-button)' : 'var(--color-surface)',
-                      color: selected ? 'var(--color-on-primary)' : 'var(--color-text)',
-                      fontSize: 12,
-                      cursor: 'pointer',
-                    }}
-                  >{selected ? '선택됨' : '선택하기'}</button>
-                </div>
-              )
-            })}
-          </div>
-          <button
-            type="button"
-            onClick={handleConfirm}
-            disabled={selectedIndex == null || confirm.isPending}
-            style={{
-              ...primaryButtonStyle,
-              width: '100%',
-              marginTop: 16,
-              opacity: selectedIndex == null || confirm.isPending ? 0.6 : 1,
-              cursor: selectedIndex == null || confirm.isPending ? 'default' : 'pointer',
+        )}
+      </LoadFileForm>
+      <section className="work-card">
+        <h2>시간표 후보 생성</h2>
+        {receipt ? (
+          <GenerationConditions
+            key={receipt.validatedLoadId}
+            term={term}
+            receipt={receipt}
+            locked={locked}
+            canStart={gen.canStart}
+            onGenerate={generate}
+            onEdit={() => {
+              setShowJob(false)
+              gen.discardFinished()
+              setError('')
             }}
-          >{confirm.isPending ? '확정하는 중...' : '확정하기'}</button>
-          {confirm.isError && (
-            <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--color-danger)' }}>
-              {getApiErrorMessage(confirm.error, '시간표를 확정하지 못했습니다.')}
-            </p>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function StepIndicator({ steps, current }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 0 }}>
-      {steps.map((label, index) => (
-        <div key={label} style={{ display: 'flex', alignItems: 'center', flex: index < steps.length - 1 ? 1 : 'initial' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div style={{
-              width: 28,
-              height: 28,
-              borderRadius: 'var(--radius-md)',
-              flexShrink: 0,
-              background: index === current ? 'var(--color-primary-button)' : 'var(--color-surface-hover)',
-              color: index === current ? 'var(--color-on-primary)' : 'var(--color-text-muted)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 12,
-              fontWeight: 600,
-            }}>{index + 1}</div>
-            <span style={{ fontSize: 13, color: index === current ? 'var(--color-primary)' : 'var(--color-text-muted)', fontWeight: index === current ? 600 : 400 }}>{label}</span>
+          />
+        ) : (
+          <p>시수표를 검증하면 운영 교시와 편성 조건을 선택할 수 있습니다.</p>
+        )}
+        {gen.submitting ? (
+          <ScheduleProgress progress={{ phase: 'submitting' }} requestedAt={gen.requestedAt} />
+        ) : showJob && gen.progress && !gen.statusError && (
+          <ScheduleProgress progress={gen.progress} requestedAt={gen.requestedAt} />
+        )}
+        {gen.statusError && (
+          <div className="work-error" role="alert">
+            작업 상태를 불러오지 못했습니다.{' '}
+            <button onClick={() => gen.refetchStatus().catch((e) => setError(operationError(e)))}>
+              작업 다시 조회
+            </button>
           </div>
-          {index < steps.length - 1 && <div style={{ flex: 1, height: 1, background: 'var(--color-border)', margin: '0 12px' }} />}
-        </div>
-      ))}
-    </div>
+        )}
+        {showJob && gen.job?.state === 'READY' && gen.job.result.stopReason === 'TIME_LIMIT' && (
+          <p>탐색 제한 시간까지 찾은 후보를 평가 기준순으로 표시합니다.</p>
+        )}
+        {showJob && gen.job?.result?.detail && <p>{gen.job.result.detail}</p>}
+      </section>
+      {error && (
+        <p role="alert" className="work-error">
+          {error}
+        </p>
+      )}
+      {showJob &&
+        gen.accepted &&
+        ((!gen.statusError && gen.job?.state === 'READY') ||
+          publication.state.phase === 'conflict' ||
+          publication.state.phase === 'published') && (
+          <CandidatePublication
+            key={JSON.stringify([gen.accepted.jobId, term.startDate, term.endDate])}
+            term={term}
+            publication={publication}
+            candidates={gen.candidates}
+            job={gen.job}
+            onRestart={(revalidate) => {
+              setShowJob(false)
+              if (revalidate) setReceipt(null)
+              setError(
+                revalidate || !receipt
+                  ? '시수표 파일을 검증한 뒤 새 후보를 생성하세요.'
+                  : '후보 생성 버튼으로 새 작업을 접수하세요.',
+              )
+            }}
+          />
+        )}
+    </>
   )
 }
-
-function SectionTitle({ children }) {
-  return <p style={{ margin: '0 0 12px', fontSize: 14, fontWeight: 600, color: 'var(--color-text)', paddingBottom: 8, borderBottom: '1px solid var(--color-border)' }}>{children}</p>
-}
-
-function Field({ label, children }) {
+export default function ScheduleCreateView() {
   return (
-    <div>
-      <label style={{ display: 'block', fontSize: 12, color: 'var(--color-text-muted)', marginBottom: 6 }}>{label}</label>
-      {children}
-    </div>
+    <TermWorkspace title="시간표 생성·게시" adminOnly inlineTermSetup>
+      {(term) => <Generation term={term} />}
+    </TermWorkspace>
   )
-}
-
-const inputStyle = {
-  width: '100%',
-  padding: '8px 12px',
-  borderRadius: 8,
-  border: '1px solid var(--color-border-input)',
-  background: 'var(--color-surface)',
-  fontSize: 13,
-  color: 'var(--color-text)',
-  boxSizing: 'border-box',
-  outline: 'none',
-}
-
-const primaryButtonStyle = {
-  padding: '10px 24px',
-  borderRadius: 8,
-  border: 'none',
-  background: 'var(--color-primary-button)',
-  color: 'var(--color-on-primary)',
-  cursor: 'pointer',
-  fontSize: 14,
-  fontWeight: 500,
-}
-
-const textButtonStyle = {
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  color: 'var(--color-text-muted)',
-  fontSize: 13,
-  padding: 0,
 }

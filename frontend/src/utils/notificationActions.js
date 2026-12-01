@@ -35,7 +35,7 @@ export function getNotificationAction(n, position) {
   if (
     type === 'SUBSTITUTE_REQUEST_INVITE' &&
     role === 'TEACHER' &&
-    n.substituteRequestId &&
+    n.substituteRequestId && !n.substituteWorkerAction &&
     (!n.substituteStatus || n.substituteStatus === 'OPEN')
   ) {
     return { kind: 'extra-shift-respond', requestId: n.substituteRequestId }
@@ -44,7 +44,10 @@ export function getNotificationAction(n, position) {
   if (
     type === 'SUBSTITUTE_NOTIFY_ADMIN' &&
     role === 'ADMIN' &&
-    n.substituteResponseId
+    n.substituteResponseId &&
+    (!n.substituteStatus || n.substituteStatus === 'OPEN') &&
+    (!n.substituteWorkerAction || n.substituteWorkerAction === 'ACCEPT') &&
+    (!n.substituteManagerApproval || n.substituteManagerApproval === 'PENDING')
   ) {
     return {
       kind: 'extra-shift-approve',
@@ -58,6 +61,25 @@ export function getNotificationAction(n, position) {
 
 export function filterActionableNotifications(notifications, position) {
   return (notifications ?? []).filter((n) => getNotificationAction(n, position))
+}
+
+// Each accepting teacher has a separate approval and counts, even for the same request.
+export function publicCoverRows(requests, position, notifications = []) {
+  return requests.flatMap((request) => {
+    if (!Array.isArray(request.responses)) {
+      const notice = position === 'ADMIN' && notifications.find(
+        n => n.substituteRequestId === request.id && n.substituteResponseId,
+      )
+      return [{ ...request, responseId: notice?.substituteResponseId ?? null }]
+    }
+    if (position !== 'ADMIN') return request.responses.length ? [] : [request]
+    const volunteers = request.responses.filter(r => r.teacherAction === 'ACCEPT' && r.managerApproval === 'PENDING')
+    if (!volunteers.length) return [request]
+    return volunteers.map((r, index) => ({
+      ...request, responseId: r.responseId, applicant: r.teacherName, coverCounts: r.coverCounts,
+      canWithdraw: request.canWithdraw && index === 0,
+    }))
+  })
 }
 
 /** 브리핑 후보 알림 */

@@ -1,20 +1,29 @@
 import client from './client.js'
 
+/** @typedef {{ signal?: AbortSignal, weekOf?: string, termId?: number }} WeekOptions */
+
+/** @param {WeekOptions} options */
+function weeklyRequest({ signal, weekOf, termId }) {
+  return { signal, params: { weekOf, termId } }
+}
+
 /**
  * 내 시간표 (GET /api/timetable/me).
  * @returns {Promise<import('@/types/timetable.js').TimetableDto[]>}
+ * @param {WeekOptions} [options]
  */
-export async function getMyTimetable() {
-  const { data } = await client.get('/api/timetable/me')
+export async function getMyTimetable(options = {}) {
+  const { data } = await client.get('/api/timetable/me', weeklyRequest(options))
   return Array.isArray(data) ? data : []
 }
 
 /**
  * 학교 시간표 (GET /api/timetable).
  * @returns {Promise<import('@/types/timetable.js').TimetableDto[]>}
+ * @param {WeekOptions} [options]
  */
-export async function getSchoolTimetable() {
-  const { data } = await client.get('/api/timetable')
+export async function getSchoolTimetable(options = {}) {
+  const { data } = await client.get('/api/timetable', weeklyRequest(options))
   return Array.isArray(data) ? data : []
 }
 
@@ -22,9 +31,11 @@ export async function getSchoolTimetable() {
  * 학년도·학기 학교 시간표 (GET /api/timetable/year/{year}/semester/{semester}).
  * @param {number} year
  * @param {number} semester
+ * @param {WeekOptions} [options]
+ * @returns {Promise<import('@/types/timetable.js').TimetableDto[]>}
  */
-export async function getSchoolTimetableByTerm(year, semester) {
-  const { data } = await client.get(`/api/timetable/year/${year}/semester/${semester}`)
+export async function getSchoolTimetableByTerm(year, semester, options = {}) {
+  const { data } = await client.get(`/api/timetable/year/${year}/semester/${semester}`, weeklyRequest(options))
   return Array.isArray(data) ? data : []
 }
 
@@ -32,9 +43,11 @@ export async function getSchoolTimetableByTerm(year, semester) {
  * 학년도·학기 내 시간표 (GET /api/timetable/me/year/{year}/semester/{semester}).
  * @param {number} year
  * @param {number} semester
+ * @param {WeekOptions} [options]
+ * @returns {Promise<import('@/types/timetable.js').TimetableDto[]>}
  */
-export async function getMyTimetableByTerm(year, semester) {
-  const { data } = await client.get(`/api/timetable/me/year/${year}/semester/${semester}`)
+export async function getMyTimetableByTerm(year, semester, options = {}) {
+  const { data } = await client.get(`/api/timetable/me/year/${year}/semester/${semester}`, weeklyRequest(options))
   return Array.isArray(data) ? data : []
 }
 

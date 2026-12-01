@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   createSchoolClass,
   createSubject,
@@ -9,14 +9,14 @@ import {
   updateSchoolClass,
   updateSubject,
 } from '@/api'
+import { useHomeSession, useScopedRead } from './useHomeSession'
+import { schoolClassRolesKey } from './useClassRoles'
 import { queryKeys } from './queryKeys.js'
 
 export function useSubjects(options = {}) {
-  return useQuery({
-    queryKey: queryKeys.schoolCatalog.subjects(),
-    queryFn: getSubjects,
-    ...options,
-  })
+  const session = useHomeSession()
+  return useScopedRead(session, queryKeys.schoolCatalog.subjects(), session.access.queries.catalog,
+    signal => getSubjects({ signal }), options)
 }
 
 function useInvalidateSubjects() {
@@ -48,41 +48,48 @@ export function useDeleteSubject() {
   })
 }
 
-/** @param {number} [academicYear] */
-export function useSchoolClasses(academicYear, options = {}) {
-  return useQuery({
-    queryKey: queryKeys.schoolCatalog.classes(academicYear),
-    queryFn: () => getSchoolClasses(academicYear),
-    ...options,
-  })
+/**
+ * @param {number} [academicYear]
+ * @param {{ enabled?: boolean, termId?: number | null }} [options]
+ */
+export function useSchoolClasses(academicYear, { termId = null, ...options } = {}) {
+  const session = useHomeSession()
+  const key = queryKeys.schoolCatalog.classes(academicYear)
+  return useScopedRead(session, termId === null ? key : [...key, termId], session.access.queries.catalog,
+    signal => getSchoolClasses(academicYear, { signal }), options)
+}
+
+function useInvalidateClasses() {
+  const cache = useQueryClient()
+  const session = useHomeSession()
+  return () => Promise.all([
+    cache.invalidateQueries({ queryKey: ['school', 'classes'] }),
+    cache.invalidateQueries({ queryKey: schoolClassRolesKey(session.scope.schoolId) }),
+    cache.invalidateQueries({ queryKey: queryKeys.store.staffSummary() }),
+    cache.invalidateQueries({ queryKey: queryKeys.home.directory() }),
+  ])
 }
 
 export function useCreateSchoolClass() {
-  const queryClient = useQueryClient()
+  const invalidate = useInvalidateClasses()
   return useMutation({
     mutationFn: (payload) => createSchoolClass(payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['school', 'classes'] })
-    },
+    onSuccess: invalidate,
   })
 }
 
 export function useUpdateSchoolClass() {
-  const queryClient = useQueryClient()
+  const invalidate = useInvalidateClasses()
   return useMutation({
     mutationFn: ({ classId, payload }) => updateSchoolClass(classId, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['school', 'classes'] })
-    },
+    onSuccess: invalidate,
   })
 }
 
 export function useDeleteSchoolClass() {
-  const queryClient = useQueryClient()
+  const invalidate = useInvalidateClasses()
   return useMutation({
     mutationFn: (classId) => deleteSchoolClass(classId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['school', 'classes'] })
-    },
+    onSuccess: invalidate,
   })
 }

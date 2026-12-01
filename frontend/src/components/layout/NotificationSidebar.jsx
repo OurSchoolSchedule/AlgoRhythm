@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
-import { useNotifications, useActiveStore } from '@/hooks'
+import { useNotifications, useActiveStore, useSubstituteRequests } from '@/hooks'
 import LoadError from '@/components/LoadError.jsx'
+import CoverCounts from '@/components/schedule/CoverCounts'
 import NotificationActionButtons from '@/components/schedule/NotificationActionButtons.jsx'
 import SubstituteRequestList from '@/components/schedule/SubstituteRequestList.jsx'
 import {
@@ -33,7 +34,7 @@ function groupNotifications(list) {
   return groups
 }
 
-function NotificationItem({ notification, position }) {
+function NotificationItem({ notification, position, coverCounts }) {
   const tag = categoryLabel(notification.category)
   const hasAction = getNotificationAction(notification, position)
 
@@ -56,9 +57,12 @@ function NotificationItem({ notification, position }) {
           {tag}
         </span>
       )}
-      <p style={{ margin: '0 0 4px', fontSize: 14, color: 'var(--color-text)', lineHeight: 1.5 }}>
-        {localizeNotificationMessage(notification.message)}
-      </p>
+      <div className={coverCounts ? 'cover-applicant-line' : undefined}>
+        <p style={{ margin: '0 0 4px', fontSize: 14, color: 'var(--color-text)', lineHeight: 1.5 }}>
+          {localizeNotificationMessage(notification.message)}
+        </p>
+        <CoverCounts counts={coverCounts} />
+      </div>
       {notification.storeName && (
         <p style={{ margin: 0, fontSize: 13, color: 'var(--color-text-muted)' }}>
           {notification.storeName}
@@ -76,7 +80,7 @@ function NotificationItem({ notification, position }) {
  * @param {boolean} props.open
  * @param {() => void} props.onClose
  */
-export default function NotificationSidebar({ open, onClose, userRole }) {
+export default function NotificationSidebar({ open, onClose, userRole, onOpenChanges }) {
   const { data: activeStore } = useActiveStore({ enabled: open })
   const previewPosition = userRole === 'admin' ? 'ADMIN' : userRole === 'worker' ? 'TEACHER' : undefined
   const position = resolvePosition(activeStore?.position) ?? previewPosition
@@ -93,6 +97,11 @@ export default function NotificationSidebar({ open, onClose, userRole }) {
     () => filterActionableNotifications(notifications, position),
     [notifications, position],
   )
+
+  const coverRequests = useSubstituteRequests('OPEN', { enabled: open && position === 'ADMIN' })
+  const countsByResponse = new Map((coverRequests.data ?? []).flatMap((r) =>
+    (r.responses ?? []).map((response) => [response.responseId, response.coverCounts]),
+  ))
 
   const actionableKeys = useMemo(
     () => new Set(actionable.map((n) => String(n.id ?? n.createdAt))),
@@ -158,6 +167,12 @@ export default function NotificationSidebar({ open, onClose, userRole }) {
           className="hide-scrollbar"
           style={{ flex: 1, overflowY: 'auto', padding: '16px 20px 24px' }}
         >
+          {onOpenChanges && activeStore?.employmentStatus === 'HIRED' &&
+            resolvePosition(activeStore.position) && (
+              <button type="button" className="btn btn-secondary" onClick={onOpenChanges}>
+                날짜 수업 변경 신청·응답·승인
+              </button>
+            )}
           {isLoading && (
             <p style={{ margin: 0, fontSize: 13, color: 'var(--color-text-muted)' }}>불러오는 중...</p>
           )}
@@ -186,6 +201,7 @@ export default function NotificationSidebar({ open, onClose, userRole }) {
               {actionable.map((item) => (
                 <NotificationItem
                   key={`action-${item.id ?? item.createdAt}`}
+                  coverCounts={position === 'ADMIN' ? countsByResponse.get(item.substituteResponseId) : undefined}
                   notification={item}
                   position={position}
                 />

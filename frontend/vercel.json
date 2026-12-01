@@ -1,5 +1,10 @@
 {
   "rewrites": [
+    { "source": "/school42", "destination": "/index.html" },
+    {
+      "source": "/guide",
+      "destination": "/index.html"
+    },
     {
       "source": "/api/:path*",
       "destination": "https://edu.rssolplan.com/api/:path*"
