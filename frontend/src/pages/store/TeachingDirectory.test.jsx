@@ -14,6 +14,16 @@ import { clearTokens, setTokens } from '@/api/tokenStorage'
 import { useHomeSession } from '@/hooks/useHomeSession'
 import TeachingDirectory from './TeachingDirectory'
 
+if (!globalThis.localStorage?.setItem) {
+  const memory = new Map()
+  globalThis.localStorage = {
+    getItem: (key) => (memory.has(key) ? memory.get(key) : null),
+    setItem: (key, value) => memory.set(String(key), String(value)),
+    removeItem: (key) => memory.delete(String(key)),
+    clear: () => memory.clear(),
+  }
+}
+
 const originalAdapter = client.defaults.adapter
 afterEach(() => {
   cleanup()
@@ -86,6 +96,8 @@ it('keeps namesakes separate and sends the selected catalog ID when a filtered s
   fireEvent.click(screen.getByRole('button', { name: '과목별' }))
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: '연습' } })
   fireEvent.click(screen.getByRole('button', { name: '삭제' }))
+  expect(deletions).toEqual([])
+  fireEvent.click(screen.getByRole('button', { name: '삭제 확인' }))
   await waitFor(() =>
     expect(screen.getByText('검색 결과가 없습니다.')).toBeTruthy(),
   )

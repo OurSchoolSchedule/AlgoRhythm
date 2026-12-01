@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
 import { useHomeSession } from '@/hooks/useHomeSession'
 import { useHomeNotices, useHomeProfile } from '@/hooks/homeReads'
 import { useTermChoice } from '@/hooks/useTermChoice'
@@ -19,6 +19,7 @@ import NotificationSidebar from './NotificationSidebar'
 import ProfileSchoolDialog from './ProfileSchoolDialog'
 import ServiceFooter from './ServiceFooter'
 import { MenuToggle, MobileNavigation, WorkspaceNavigation } from './WorkspaceNavigation'
+import { parseWorkspaceRoute, workspaceRouteHash } from '@/utils/workspaceRoute.js'
 
 const ScheduleCreateView = lazy(() => import('@/pages/schedule/ScheduleCreateView'))
 const LessonChangesView = lazy(() => import('@/pages/schedule/LessonChangesView'))
@@ -122,9 +123,14 @@ function Workspace({ session, navigate: onNavigate, onLogout, passkeyButton }) {
     setSidebarCollapsed(collapsed)
   }
   const pageKey = `school-board-page/${session.userId}/${session.scope.schoolId}`
-  const [page, setPage] = useState(() => ({
-    view: session.access.queries.datedLessons && sessionStorage.getItem(pageKey) === 'timetable' ? 'timetable' : 'home',
-  }))
+  const [page, setPage] = useState(() => {
+    const route = parseWorkspaceRoute(window.location.hash)
+    if (route?.view && route.view !== 'home') return route
+    if (session.access.queries.datedLessons && sessionStorage.getItem(pageKey) === 'timetable') {
+      return { view: 'timetable' }
+    }
+    return { view: 'home' }
+  })
   const [panel, openPanel] = useState(null)
   const [theme, setTheme] = useState(getStoredTheme)
   const phone = useSyncExternalStore(
@@ -134,14 +140,55 @@ function Workspace({ session, navigate: onNavigate, onLogout, passkeyButton }) {
   const notices = useHomeNotices(session)
   const { menus, queries } = session.access
   const items = workspaceMenu(menus)
+  const allowedViews = items.map((item) => item.view).join('\n')
+  const showView = (next) => {
+    if (next.view === 'timetable') sessionStorage.setItem(pageKey, 'timetable')
+    else sessionStorage.removeItem(pageKey)
+    const hash = workspaceRouteHash(next.view, next.date, next.selection)
+    const nextUrl = `${window.location.pathname}${window.location.search}${hash}`
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`
+    if (currentUrl !== nextUrl) window.history.pushState(null, '', nextUrl)
+    setPage(next)
+  }
   const navigate = (view, ...args) => {
     if (!items.some((item) => item.view === view)) return
     openPanel(null)
-    if (view === 'timetable') sessionStorage.setItem(pageKey, view)
-    else sessionStorage.removeItem(pageKey)
-    setPage({ view, date: args[0], selection: args[1] })
+    const next = { view, date: args[0], selection: args[1] }
+    showView(next)
     onNavigate?.(view, ...args)
   }
+  useEffect(() => {
+    const hash = workspaceRouteHash(page.view, page.date, page.selection)
+    if (window.location.hash !== hash) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`)
+    }
+    // 첫 화면(세션에 남은 시간표 포함)만 주소에 맞춘다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    const views = new Set(allowedViews.split('\n').filter(Boolean))
+    const applyRoute = () => {
+      const route = parseWorkspaceRoute(window.location.hash)
+      if (!route) return
+      if (route.view !== 'home' && !views.has(route.view)) {
+        sessionStorage.removeItem(pageKey)
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
+        setPage({ view: 'home' })
+        return
+      }
+      if (route.view === 'timetable') sessionStorage.setItem(pageKey, 'timetable')
+      else sessionStorage.removeItem(pageKey)
+      openPanel(null)
+      setPage(route)
+    }
+    window.addEventListener('popstate', applyRoute)
+    window.addEventListener('hashchange', applyRoute)
+    if (page.view !== 'home' && !views.has(page.view)) applyRoute()
+    return () => {
+      window.removeEventListener('popstate', applyRoute)
+      window.removeEventListener('hashchange', applyRoute)
+    }
+  }, [allowedViews, page.view, pageKey])
   const home = page.view === 'home'
   const role = queries.adminProfile ? 'admin' : 'worker'
   const nav = { items, currentView: page.view, navigate, onLogout }

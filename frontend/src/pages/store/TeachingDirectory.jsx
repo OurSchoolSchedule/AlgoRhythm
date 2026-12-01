@@ -16,6 +16,7 @@ function SubjectRow({
   remove,
 }) {
   const [name, setName] = useState(subject.name)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   return (
     <li className="directory-row">
       {editing ? (
@@ -49,6 +50,7 @@ function SubjectRow({
             type="button"
             className="detail-button"
             onClick={() => {
+              setConfirmDelete(false)
               setName(subject.name)
               startEditing()
             }}
@@ -60,9 +62,15 @@ function SubjectRow({
           type="button"
           className="detail-button detail-danger"
           disabled={remove.isPending}
-          onClick={() => remove.mutate(subject.id)}
+          onClick={() => {
+            if (!confirmDelete) {
+              setConfirmDelete(true)
+              return
+            }
+            remove.mutate(subject.id)
+          }}
         >
-          삭제
+          {confirmDelete ? '삭제 확인' : '삭제'}
         </button>
       </div>
     </li>
