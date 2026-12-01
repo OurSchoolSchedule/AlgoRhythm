@@ -5,7 +5,13 @@ export type NewLessonChange = { firstId: number; firstRev: number; firstDate?: s
   | { kind: 'SWAP'; secondId: number; secondRev: number; secondDate?: string }
 )
 
+export interface CoverTermCounts {
+  currentTerm: number
+  previousTerm: number | null
+}
+
 export type LessonChange = {
+  coverCounts?: CoverTermCounts
   id: number
   termId: number
   requester: number // school_user.id

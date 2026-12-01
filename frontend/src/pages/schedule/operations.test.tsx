@@ -556,6 +556,7 @@ it.each(['lost-response', 'conflict'] as const)(
       requester: 1,
       responder: 19,
       state: 'ACCEPTED',
+      coverCounts: { currentTerm: 8, previousTerm: 0 },
       rev: 1,
     }
     const keys: string[] = []
@@ -605,6 +606,9 @@ it.each(['lost-response', 'conflict'] as const)(
       </QueryClientProvider>,
     )
     const approve = await screen.findByRole('button', { name: '승인 확정' })
+    const counts = within(approve.closest('li')!).getByRole('group', { name: '보결 누적' })
+    expect(within(counts).getByText('금학기 08회').tagName).toBe('STRONG')
+    expect(within(counts).getByText('이전학기 00회').tagName).toBe('SPAN')
     fireEvent.click(approve)
     if (outcome === 'lost-response') {
       const retry = await screen.findByRole('button', { name: '같은 승인 다시 전송' })
