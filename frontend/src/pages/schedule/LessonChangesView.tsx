@@ -8,6 +8,7 @@ import { useSubjects, useSchoolClasses } from '@/hooks/useSchoolCatalog'
 import { usePeriodSettings } from '@/hooks/useSchoolSetting'
 import { operationError } from '@/utils/operationInputs'
 import { schoolDate } from '@/utils/homeContract'
+import CoverCounts from '@/components/schedule/CoverCounts'
 import CoverTeacherGrid from './CoverTeacherGrid'
 import './lesson-change-form.css'
 import TermWorkspace from './TermWorkspace'
@@ -477,18 +478,21 @@ function LessonDesk({ term, initialDate, selection, onHome }: Props & { term: Ho
         <ul className="work-requests">
           {changes.changes.data?.map((row) => (
             <li key={row.id}>
-              <div>
-                <strong>
-                  {row.kind === 'SWAP' ? '교환' : '보결'} #{row.id}
-                </strong>{' '}
-                <span className="work-badge">{states[row.state]}</span>
-                <p>
-                  {describe(row.firstId)}
-                  {row.secondId !== null && <> ↔ {describe(row.secondId)}</>}
-                </p>
-                <small>
-                  신청 {name(row.requester)} · 지정 {name(row.responder)} · 신청 버전 {row.rev}
-                </small>
+              <div className={row.coverCounts ? 'cover-applicant-line' : undefined}>
+                <div>
+                  <strong>
+                    {row.kind === 'SWAP' ? '교환' : '보결'} #{row.id}
+                  </strong>{' '}
+                  <span className="work-badge">{states[row.state]}</span>
+                  <p>
+                    {describe(row.firstId)}
+                    {row.secondId !== null && <> ↔ {describe(row.secondId)}</>}
+                  </p>
+                  <small>
+                    신청 {name(row.requester)} · 지정 {name(row.responder)} · 신청 버전 {row.rev}
+                  </small>
+                </div>
+                <CoverCounts counts={row.coverCounts} />
               </div>
               <button onClick={() => setDetailId(detailId === row.id ? null : row.id)}>
                 {detailId === row.id ? '상세 닫기' : '요청 상세'}

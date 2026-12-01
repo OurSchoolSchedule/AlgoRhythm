@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
-import { useNotifications, useActiveStore } from '@/hooks'
+import { useNotifications, useActiveStore, useSubstituteRequests } from '@/hooks'
 import LoadError from '@/components/LoadError.jsx'
+import CoverCounts from '@/components/schedule/CoverCounts'
 import NotificationActionButtons from '@/components/schedule/NotificationActionButtons.jsx'
 import SubstituteRequestList from '@/components/schedule/SubstituteRequestList.jsx'
 import {
@@ -33,7 +34,7 @@ function groupNotifications(list) {
   return groups
 }
 
-function NotificationItem({ notification, position }) {
+function NotificationItem({ notification, position, coverCounts }) {
   const tag = categoryLabel(notification.category)
   const hasAction = getNotificationAction(notification, position)
 
@@ -56,9 +57,12 @@ function NotificationItem({ notification, position }) {
           {tag}
         </span>
       )}
-      <p style={{ margin: '0 0 4px', fontSize: 14, color: 'var(--color-text)', lineHeight: 1.5 }}>
-        {localizeNotificationMessage(notification.message)}
-      </p>
+      <div className={coverCounts ? 'cover-applicant-line' : undefined}>
+        <p style={{ margin: '0 0 4px', fontSize: 14, color: 'var(--color-text)', lineHeight: 1.5 }}>
+          {localizeNotificationMessage(notification.message)}
+        </p>
+        <CoverCounts counts={coverCounts} />
+      </div>
       {notification.storeName && (
         <p style={{ margin: 0, fontSize: 13, color: 'var(--color-text-muted)' }}>
           {notification.storeName}
@@ -93,6 +97,11 @@ export default function NotificationSidebar({ open, onClose, userRole, onOpenCha
     () => filterActionableNotifications(notifications, position),
     [notifications, position],
   )
+
+  const coverRequests = useSubstituteRequests('OPEN', { enabled: open && position === 'ADMIN' })
+  const countsByResponse = new Map((coverRequests.data ?? []).flatMap((r) =>
+    (r.responses ?? []).map((response) => [response.responseId, response.coverCounts]),
+  ))
 
   const actionableKeys = useMemo(
     () => new Set(actionable.map((n) => String(n.id ?? n.createdAt))),
@@ -192,6 +201,7 @@ export default function NotificationSidebar({ open, onClose, userRole, onOpenCha
               {actionable.map((item) => (
                 <NotificationItem
                   key={`action-${item.id ?? item.createdAt}`}
+                  coverCounts={position === 'ADMIN' ? countsByResponse.get(item.substituteResponseId) : undefined}
                   notification={item}
                   position={position}
                 />

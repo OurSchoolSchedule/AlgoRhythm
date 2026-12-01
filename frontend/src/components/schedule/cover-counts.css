@@ -1,0 +1,40 @@
+.cover-applicant-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cover-applicant-line > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cover-counts {
+  display: grid;
+  flex: 0 0 auto;
+  text-align: end;
+  gap: 2px;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
+
+.cover-counts > strong {
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.todo-col-need .todo-row-main.cover-applicant-line {
+  flex: 1 0 100%;
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.work-requests .cover-applicant-line {
+  flex: 1 0 100%;
+}

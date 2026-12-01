@@ -63,6 +63,25 @@ export function filterActionableNotifications(notifications, position) {
   return (notifications ?? []).filter((n) => getNotificationAction(n, position))
 }
 
+// Each accepting teacher has a separate approval and counts, even for the same request.
+export function publicCoverRows(requests, position, notifications = []) {
+  return requests.flatMap((request) => {
+    if (!Array.isArray(request.responses)) {
+      const notice = position === 'ADMIN' && notifications.find(
+        n => n.substituteRequestId === request.id && n.substituteResponseId,
+      )
+      return [{ ...request, responseId: notice?.substituteResponseId ?? null }]
+    }
+    if (position !== 'ADMIN') return request.responses.length ? [] : [request]
+    const volunteers = request.responses.filter(r => r.teacherAction === 'ACCEPT' && r.managerApproval === 'PENDING')
+    if (!volunteers.length) return [request]
+    return volunteers.map((r, index) => ({
+      ...request, responseId: r.responseId, applicant: r.teacherName, coverCounts: r.coverCounts,
+      canWithdraw: request.canWithdraw && index === 0,
+    }))
+  })
+}
+
 /** 브리핑 후보 알림 */
 export function filterBriefingNotifications(notifications) {
   return (notifications ?? []).filter((n) =>

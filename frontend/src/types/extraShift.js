@@ -47,6 +47,7 @@
  * @typedef {Object} SubstituteResponseDetail
  * @property {number} requestId
  * @property {number} responseId
+ * @property {import('./lessonChange').CoverTermCounts} [coverCounts]
  * @property {number} candidateSchoolUserId
  * @property {string} teacherName
  * @property {string} teacherAction
