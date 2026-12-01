@@ -70,7 +70,7 @@ export function useApproveExtraShift() {
       approveExtraShift(responseId, payload),
     onSuccess: () => {
       invalidate()
-      for (const key of ['dated-lessons', 'timetable', 'lesson-change-candidates']) {
+      for (const key of ['dated-lessons', 'timetable', 'lesson-change-candidates', 'lesson-changes']) {
         cache.invalidateQueries({ queryKey: [key] })
       }
     },

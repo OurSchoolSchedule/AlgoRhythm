@@ -1,20 +1,12 @@
 import { useSubstituteRequests, useRespondExtraShift, useApproveExtraShift } from '@/hooks'
+import CoverCounts from './CoverCounts'
 import LoadError from '@/components/LoadError.jsx'
 import { getApiErrorMessage } from '@/utils/timetableGeneration.js'
+import { publicCoverRows } from '@/utils/notificationActions.js'
 
 const DAY_LABEL = { MON: '월', TUE: '화', WED: '수', THU: '목', FRI: '금', SAT: '토', SUN: '일' }
 
-function responseIdFor(request, notifications) {
-  const match = (notifications ?? []).find(
-    (item) => item.substituteRequestId === request.id && item.substituteResponseId,
-  )
-  return match?.substituteResponseId ?? null
-}
-
-/**
- * OPEN 보결 중 알림에 없는 건을 보여 준다.
- * 관리자 승인은 알림의 substituteResponseId가 있을 때만 한다.
- */
+/** Show open invitations and individual volunteers not already represented by a notification. */
 export default function SubstituteRequestList({ position, notifications = [], quietError = false }) {
   const query = useSubstituteRequests('OPEN')
   const respond = useRespondExtraShift()
@@ -22,9 +14,10 @@ export default function SubstituteRequestList({ position, notifications = [], qu
   const covered = new Set(
     (notifications ?? [])
       .filter((item) => item.substituteRequestId && getCovered(item, position))
-      .map((item) => item.substituteRequestId),
+      .map((item) => position === 'ADMIN' ? item.substituteResponseId : item.substituteRequestId),
   )
-  const rows = (query.data ?? []).filter((item) => !covered.has(item.id))
+  const rows = publicCoverRows(query.data ?? [], position, notifications)
+    .filter(item => !covered.has(position === 'ADMIN' ? item.responseId : item.id))
   const pending = respond.isPending || approve.isPending
 
   if (query.isLoading) {
@@ -41,7 +34,7 @@ export default function SubstituteRequestList({ position, notifications = [], qu
   return (
     <div>
       {rows.map((item) => {
-        const responseId = position === 'ADMIN' ? responseIdFor(item, notifications) : null
+        const responseId = item.responseId
         const label = [
           item.substituteDate,
           DAY_LABEL[item.dayOfWeek],
@@ -49,8 +42,11 @@ export default function SubstituteRequestList({ position, notifications = [], qu
           item.note,
         ].filter(Boolean).join(' · ')
         return (
-          <div key={item.id} className="home-row">
-            <p className="home-item-title">보결 · {label}</p>
+          <div key={`${item.id}-${responseId ?? ''}`} className="home-row">
+            <div className={item.coverCounts ? 'cover-applicant-line' : undefined}>
+              <p className="home-item-title">보결 · {label}{item.applicant && ` · 지원 교사 ${item.applicant}`}</p>
+              <CoverCounts counts={item.coverCounts} />
+            </div>
             <p className="home-item-meta">{item.status}</p>
             {position === 'TEACHER' && (
               <ActionPair
@@ -69,7 +65,7 @@ export default function SubstituteRequestList({ position, notifications = [], qu
               />
             )}
             {position === 'ADMIN' && responseId == null && (
-              <p className="home-item-meta">승인에 필요한 응답 번호가 알림에 없습니다.</p>
+              <p className="home-item-meta">교사 지원 대기 중</p>
             )}
           </div>
         )

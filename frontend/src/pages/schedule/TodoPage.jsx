@@ -19,12 +19,14 @@ import {
 } from '@/hooks'
 import { useWithdrawPublicCover } from '@/hooks/useExtraShift.js'
 import LoadError from '@/components/LoadError.jsx'
+import CoverCounts from '@/components/schedule/CoverCounts'
 import TodoCompose from '@/components/schedule/TodoCompose.jsx'
 import SectionHeader from '@/components/ui/SectionHeader.jsx'
 import { localizeNotificationMessage, categoryLabel } from '@/constants/domainLabels.js'
 import {
   filterActionableNotifications,
   getNotificationAction,
+  publicCoverRows,
 } from '@/utils/notificationActions.js'
 import { getApiErrorMessage } from '@/utils/timetableGeneration.js'
 
@@ -75,13 +77,6 @@ function todoMeta(todo) {
     parts.push(TYPE_LABEL[todo.todoType] ?? todo.todoType)
   }
   return parts.join(' · ')
-}
-
-function responseIdFor(request, notifications) {
-  const match = (notifications ?? []).find(
-    (item) => item.substituteRequestId === request.id && item.substituteResponseId,
-  )
-  return match?.substituteResponseId ?? null
 }
 
 function PencilIcon() {
@@ -170,16 +165,7 @@ export default function TodoPage({ date, userRole }) {
   const doneItems = items.filter((todo) => isCompleted(todo))
 
   const requests = substitutes.data ?? []
-  const actionRows = requests.flatMap((item) => {
-    if (!Array.isArray(item.responses)) {
-      return [{ ...item, responseId: position === 'ADMIN' ? responseIdFor(item, notifications) : null }]
-    }
-    if (position !== 'ADMIN') return item.responses.length ? [] : [item]
-    const volunteers = item.responses.filter(r => r.teacherAction === 'ACCEPT' && r.managerApproval === 'PENDING')
-    return volunteers.length
-      ? volunteers.map((r, index) => ({ ...item, responseId: r.responseId, applicant: r.teacherName, canWithdraw: item.canWithdraw && index === 0 }))
-      : [item]
-  })
+  const actionRows = publicCoverRows(requests, position, notifications)
   const coveredSubIds = new Set(requests.map((item) => item.id))
   const actionableExtras = filterActionableNotifications(notifications, position).filter((item) => {
     const action = getNotificationAction(item, position)
@@ -570,15 +556,18 @@ export default function TodoPage({ date, userRole }) {
                 return (
                   <div key={rowKey}>
                     <div className="todo-row">
-                      <div className="todo-row-main">
-                        <p className="todo-row-title is-static">{title}{item.applicant && ` · 지원 교사 ${item.applicant}`}</p>
-                        <p className="todo-row-meta">
-                          {meta && <span>{meta}</span>}
-                          <span className="day-badge day-badge-now">보결</span>
-                        </p>
-                        {position === 'ADMIN' && item.responseId == null && (
-                          <p className="todo-row-meta">교사 지원 대기 중</p>
-                        )}
+                      <div className={item.coverCounts ? 'todo-row-main cover-applicant-line' : 'todo-row-main'}>
+                        <div>
+                          <p className="todo-row-title is-static">{title}{item.applicant && ` · 지원 교사 ${item.applicant}`}</p>
+                          <p className="todo-row-meta">
+                            {meta && <span>{meta}</span>}
+                            <span className="day-badge day-badge-now">보결</span>
+                          </p>
+                          {position === 'ADMIN' && item.responseId == null && (
+                            <p className="todo-row-meta">교사 지원 대기 중</p>
+                          )}
+                        </div>
+                        <CoverCounts counts={item.coverCounts} />
                       </div>
                       {item.canWithdraw && (
                         <div className="todo-inline-actions">
