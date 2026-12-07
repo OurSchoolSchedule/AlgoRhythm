@@ -1,6 +1,8 @@
 package com.rssolplan.edu.global.config;
 
-import com.rssolplan.edu.domain.store.UserStoreRepository;
+import com.rssolplan.edu.domain.auth.passkey.PasskeyRealm;
+import com.rssolplan.edu.domain.user.UserRepository;
+import com.rssolplan.edu.global.fordevToken.DevTokenController;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
@@ -17,22 +19,29 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
+import java.util.Optional;
+
+import static org.springframework.security.authorization.AuthorizationManagers.anyOf;
+import static org.springframework.security.web.access.IpAddressAuthorizationManager.hasIpAddress;
 
 @Slf4j
 @Configuration
 @RequiredArgsConstructor
+@org.springframework.context.annotation.Import(School42Access.class)
 @EnableMethodSecurity // @PreAuthorize 사용 가능
 public class SecurityConfig {
 
     private final JwtTokenProvider jwt;
-    private final UserStoreRepository userStoreRepository;
+    private final UserRepository userRepository;
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, Optional<DevTokenController> devTokens, School42Access school42) throws Exception {
         log.info("[SecurityConfig] SecurityFilterChain 초기화");
 
         return http
                 .csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(
+                        org.springframework.security.config.http.SessionCreationPolicy.STATELESS))
                 //  CORS 활성화: 아래 corsConfigurationSource() Bean 사용
                 .cors(cors -> {})
                 .authorizeHttpRequests(auth -> {
@@ -40,6 +49,8 @@ public class SecurityConfig {
 
                     // preflight(options)의 요청은 전역으로 허용해둠
                     auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();
+
+                    auth.requestMatchers("/api/school42/**").access(school42::check);
 
                     // 로그인, 콜백, 회원가입, 이메일 인증만 허용
                     auth.requestMatchers(
@@ -54,22 +65,35 @@ public class SecurityConfig {
                             "/swagger-ui/**",
                             "/v3/api-docs/**",
                             "/swagger-resources/**",
-                            "/webjars/**",
-                            "/api/auth/dev-token" //로컬개발용으로추가
+                            "/webjars/**"
                     ).permitAll();
 
-                    // OWNER 전용 API
-                    auth.requestMatchers("/api/auth/onboarding/owner/**").hasRole("OWNER");
-                    auth.requestMatchers("/api/administration-staff/**").hasRole("OWNER");
+                    auth.requestMatchers(HttpMethod.POST, "/api/auth/refresh-token",
+                            "/api/auth/passkeys/registration/options", "/api/auth/passkeys/registration/finish",
+                            "/api/auth/passkeys/authentication/options", "/api/auth/passkeys/authentication/finish",
+                            "/api/auth/passkeys/recovery/options").permitAll();
 
-                    // STAFF 전용 API
-                    auth.requestMatchers("/api/auth/onboarding/staff/**").hasRole("STAFF");
+                    var devLogin = auth.requestMatchers(HttpMethod.POST, DevTokenController.PATH);
+                    if (devTokens.isPresent()) {
+                        devLogin.access(anyOf(hasIpAddress("127.0.0.0/8"), hasIpAddress("::1")));
+                    } else {
+                        devLogin.denyAll();
+                    }
+
+                    // ADMIN(교감/교장) 전용 API
+                    auth.requestMatchers("/api/auth/onboarding/admin/**").hasRole("ADMIN");
+                    auth.requestMatchers("/api/administration-staff/**").hasRole("ADMIN");
+
+                    // TEACHER 전용 API
+                    auth.requestMatchers("/api/auth/onboarding/teacher/**").hasRole("TEACHER");
+
+                    auth.requestMatchers("/api/voice-commands/**").hasAnyRole("ADMIN", "TEACHER");
 
                     // 나머지는 인증만 필요
                     auth.anyRequest().authenticated();
                 })
                 .addFilterBefore(
-                        new JwtAuthFilter(jwt, userStoreRepository),
+                        new JwtAuthFilter(jwt, userRepository),
                         UsernamePasswordAuthenticationFilter.class
                 )
                 .build();
@@ -77,14 +101,15 @@ public class SecurityConfig {
 
     // CORS 규칙 정의 (dev: localhost:3000으로 우선 설정) 추가
     @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
+    public CorsConfigurationSource corsConfigurationSource(PasskeyRealm realm) {
         CorsConfiguration cfg = new CorsConfiguration();
 
-        // 허용 Origin (Vercel 배포·로컬 dev 포함)
-        cfg.setAllowedOriginPatterns(List.of(
-                "https://*.vercel.app",
+        // 허용할 프론트 개발 도메인
+        cfg.setAllowedOrigins(List.of(
                 "https://connecti.store",
-                "http://localhost:*",
+                "http://localhost:3000",
+                "http://localhost:5173",
+                "http://localhost:8080",
                 "https://rssolplan.com",
                 "https://www.rssolplan.com",
                 "https://edu.rssolplan.com",
@@ -109,6 +134,12 @@ public class SecurityConfig {
         cfg.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        CorsConfiguration passkeys = new CorsConfiguration(cfg);
+        passkeys.setAllowedOriginPatterns(List.of());
+        passkeys.setAllowedOrigins(List.of(realm.origin()));
+        source.registerCorsConfiguration("/api/auth/passkeys/**", passkeys);
+        source.registerCorsConfiguration("/api/demo-reset", passkeys);
+        source.registerCorsConfiguration("/api/demo-reset/**", passkeys);
         // 전체 경로 적용
         source.registerCorsConfiguration("/**", cfg);
         return source;

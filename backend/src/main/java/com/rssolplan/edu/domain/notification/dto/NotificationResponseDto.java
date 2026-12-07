@@ -1,5 +1,9 @@
 package com.rssolplan.edu.domain.notification.dto;
 
+import com.rssolplan.edu.domain.notification.Notification;
+import com.rssolplan.edu.domain.schedule.substitute.entity.SubstituteRequest;
+import com.rssolplan.edu.domain.schedule.substitute.entity.SubstituteResponse;
+import com.rssolplan.edu.domain.schedule.shiftswap.TimetableSwapRequest;
 import lombok.*;
 
 import java.time.LocalDateTime;
@@ -11,26 +15,25 @@ import java.time.LocalDateTime;
 public class NotificationResponseDto {
 
     private Long id;
-    private String storeName;
+
+    private String schoolName;
     private String profileImageUrl;
 
-    private String category;
-    private String type;
+    private Notification.Category category;
+    private Notification.Type type;
     private String message;
 
     private LocalDateTime createdAt;
 
-    private String targetType;
-    private Long targetId;
+    private Long timetableSwapRequestId;
+    private Long substituteRequestId;
+    private Long substituteResponseId;
 
-    // ===== 요청 ID =====
-    private Long shiftSwapRequestId;
-    private Long extraShiftRequestId;
-
-    // ===== 상태 (프론트 버튼 제어용) =====
-    private String shiftSwapStatus;
-    private String shiftSwapManagerApprovalStatus;
-    private String extraShiftStatus;
+    private TimetableSwapRequest.SwapStatus timetableSwapStatus;
+    private TimetableSwapRequest.ManagerApprovalStatus timetableSwapManagerApprovalStatus;
+    private SubstituteRequest.SubstituteStatus substituteStatus;
+    private SubstituteResponse.WorkerAction substituteWorkerAction;
+    private SubstituteResponse.ManagerApproval substituteManagerApproval;
 
     private boolean isRead;
 }

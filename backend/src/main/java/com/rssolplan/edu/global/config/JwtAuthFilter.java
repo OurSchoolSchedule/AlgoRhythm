@@ -1,6 +1,8 @@
 package com.rssolplan.edu.global.config;
 
-import com.rssolplan.edu.domain.store.UserStoreRepository;
+import com.rssolplan.edu.domain.user.UserRepository;
+import com.rssolplan.edu.domain.school.SchoolUser;
+import lombok.RequiredArgsConstructor;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,15 +18,11 @@ import java.io.IOException;
 import java.util.List;
 
 @Slf4j
+@RequiredArgsConstructor
 public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwt;
-    private final UserStoreRepository userStoreRepository;
-
-    public JwtAuthFilter(JwtTokenProvider jwt, UserStoreRepository userStoreRepository) {
-        this.jwt = jwt;
-        this.userStoreRepository = userStoreRepository;
-    }
+    private final UserRepository userRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -42,11 +40,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
             if (jwt.validate(token)) {
                 Long userId = jwt.getUserId(token);
-
-                // DB에서 사용자 role 가져오기 (user_store 기반)
-                String role = userStoreRepository.findFirstByUserIdOrderByCreatedAtAsc(userId)
-                        .map(us -> us.getPosition().name()) // OWNER / STAFF
-                        .orElse("GUEST"); // 아직 매핑 안 된 경우
+                String role = resolveRole(userId);
 
                 List<SimpleGrantedAuthority> authorities =
                         List.of(new SimpleGrantedAuthority("ROLE_" + role));
@@ -65,5 +59,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private String resolveRole(Long userId) {
+        return userRepository.findActiveMembership(userId, SchoolUser.EmploymentStatus.HIRED)
+                .map(member -> member.getPosition().name())
+                .orElse("GUEST");
     }
 }
