@@ -5,6 +5,8 @@ on:
     branches: [ "main" ]  # main 브랜치에 push될 때만 이 워크플로우가 실행됨
     paths:
       - 'backend/**'
+      - '!backend/README.md'
+      - '!backend/docs/deployment/**'
       - '.github/workflows/backend-deploy.yml'
 
 jobs:
